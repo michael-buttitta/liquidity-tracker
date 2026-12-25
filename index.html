@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liquidity Tracker</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+
+:root{
+  --bg:#f0f4f8;--surface:#fff;--surface2:#f8fafc;--border:#e2e8f0;
+  --text:#0f172a;--text-muted:#64748b;--text-subtle:#94a3b8;
+  --blue:#2563eb;--blue-dim:#dbeafe;
+  --green:#059669;--green-dim:#d1fae5;
+  --amber:#d97706;--amber-dim:#fef3c7;
+  --red:#dc2626;--red-dim:#fee2e2;
+  --shadow:0 1px 3px 0 rgba(0,0,0,.1),0 1px 2px -1px rgba(0,0,0,.1);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1);
+  --r:12px;--r-sm:8px
+}
+[data-theme=dark]{
+  --bg:#0f172a;--surface:#1e293b;--surface2:#162032;--border:#334155;
+  --text:#f1f5f9;--text-muted:#94a3b8;--text-subtle:#64748b;
+  --blue:#60a5fa;--blue-dim:#1e3a5f;
+  --green:#34d399;--green-dim:#064e3b;
+  --amber:#fbbf24;--amber-dim:#451a03;
+  --red:#f87171;--red-dim:#450a0a;
+  --shadow:0 1px 3px 0 rgba(0,0,0,.4);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.4)
+}
+
+/* LAYOUT */
+.container{max-width:1100px;margin:0 auto;padding:0 16px 80px}
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.header-inner{max-width:1100px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.header-inner h1{font-size:1.05rem;font-weight:700;flex:1;white-space:nowrap}
+.header-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:var(--r-sm);font-size:.78rem;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:background .12s,opacity .12s;white-space:nowrap;line-height:1}
+.btn:hover{background:var(--surface2)}
+.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn-primary:hover{opacity:.88;background:var(--blue)}
+.btn-ghost{border-color:transparent;background:transparent}
+.btn-ghost:hover{background:var(--surface2)}
+.btn-danger{color:var(--red);border-color:var(--red-dim)}
+.btn-danger:hover{background:var(--red-dim)}
+.btn-sm{padding:4px 8px;font-size:.73rem}
+.btn-add{color:var(--blue);border-color:var(--blue-dim);margin-top:10px}
+.btn-add:hover{background:var(--blue-dim)}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.card+.card{margin-top:0}
+.card-header{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
+.card-header.no-border{border-bottom:none}
+.card-header h2{font-size:.92rem;font-weight:600;flex:1}
+.card-body{padding:16px}
+.card-body.collapsed{display:none}
+
+/* CHEVRON */
+.chev{width:16px;height:16px;flex-shrink:0;color:var(--text-muted);transition:transform .18s}
+.chev.open{transform:rotate(90deg)}
+
+/* DASHBOARD */
+.dashboard{margin:18px 0 14px}
+.hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-md);padding:22px 24px;margin-bottom:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hero-left{}
+.hero-lbl{font-size:.9rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.hero-amt{font-size:2.8rem;font-weight:800;line-height:1;color:var(--green);letter-spacing:-.02em}
+.hero-amt.tight{color:var(--amber)}
+.hero-amt.shortfall{color:var(--red)}
+.hero-cap{font-size:.82rem;color:var(--text-muted);margin-top:6px;max-width:340px}
+.hero-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding-top:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:100px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.pill.ok{background:var(--green-dim);color:var(--green)}
+.pill.tight{background:var(--amber-dim);color:var(--amber)}
+.pill.shortfall{background:var(--red-dim);color:var(--red)}
+.pill-sub{font-size:.78rem;color:var(--text-muted);text-align:right;max-width:220px}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:13px 15px;box-shadow:var(--shadow)}
+.kpi-ttl{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:5px}
+.kpi-val{font-size:1.45rem;font-weight:700;line-height:1.2}
+.kpi-sub{font-size:.75rem;color:var(--text-muted);margin-top:2px}
+
+/* CHART */
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:14px;position:relative}
+.chart-ttl{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:10px}
+.chart-svg{display:block;width:100%;height:auto}
+#chartTooltip{position:fixed;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);box-shadow:var(--shadow-md);padding:10px 12px;font-size:.78rem;pointer-events:none;opacity:0;transition:opacity .1s;z-index:999;min-width:170px;max-width:220px}
+#chartTooltip.vis{opacity:1}
+.tt-date{font-weight:700;color:var(--text);margin-bottom:3px}
+.tt-bal{font-size:.9rem;font-weight:700;margin-bottom:4px}
+.tt-item{display:flex;justify-content:space-between;gap:10px;color:var(--text-muted);font-size:.76rem}
+.tt-in{color:var(--green)}
+.tt-out{color:var(--red)}
+
+/* INPUT SECTIONS */
+.sections{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+
+/* TABLES */
+.tbl{width:100%;border-collapse:collapse;font-size:.82rem}
+.tbl th{text-align:left;padding:7px 9px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:3px 5px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover td{background:var(--surface2)}
+.tbl input[type=text],.tbl input[type=number],.tbl input[type=date]{width:100%;background:transparent;border:1px solid transparent;border-radius:5px;padding:5px 7px;font-size:.82rem;color:var(--text);font-family:inherit;min-width:0}
+.tbl input:focus{outline:none;border-color:var(--blue);background:var(--blue-dim)}
+.tbl select{width:100%;background:transparent;border:1px solid transparent;border-radius:5px;padding:5px 7px;font-size:.82rem;color:var(--text);font-family:inherit;cursor:pointer;min-width:80px}
+.tbl select:focus{outline:none;border-color:var(--blue)}
+[data-theme=dark] .tbl input[type=date],[data-theme=dark] .tbl select{color-scheme:dark}
+
+/* TOGGLE */
+.tog{position:relative;display:inline-block;width:34px;height:18px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog-sl{position:absolute;inset:0;background:var(--border);border-radius:18px;cursor:pointer;transition:.18s}
+.tog-sl::before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.18s}
+.tog input:checked+.tog-sl{background:var(--blue)}
+.tog input:checked+.tog-sl::before{transform:translateX(16px)}
+
+/* DELETE BTN */
+.del-btn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:5px;cursor:pointer;color:var(--text-subtle);font-size:1.05rem;line-height:1;transition:all .12s;padding:0}
+.del-btn:hover{background:var(--red-dim);color:var(--red)}
+
+/* SETTINGS FORM */
+.set-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.set-field label{display:block;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin-bottom:5px}
+.set-field input[type=number]{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;font-size:.95rem;color:var(--text);font-family:inherit}
+.set-field input[type=number]:focus{outline:none;border-color:var(--blue)}
+.set-field input[type=range]{width:100%;accent-color:var(--blue);cursor:pointer;margin-top:6px}
+
+/* LEDGER */
+.ledger-scroll{max-height:420px;overflow-y:auto}
+.ldg{width:100%;border-collapse:collapse;font-size:.8rem}
+.ldg th{text-align:left;padding:7px 10px;font-size:.67rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1;white-space:nowrap}
+.ldg td{padding:5px 10px;border-bottom:1px solid var(--border)}
+.ldg tr.warn td{background:rgba(217,119,6,.07)}
+.ldg tr.danger td{background:rgba(220,38,38,.09)}
+.ldg tr.lowpt td{font-weight:700}
+.ldg tr.lowpt .ldg-date::before{content:'▼ ';color:var(--red)}
+.ldg .in{color:var(--green);font-weight:600;text-align:right;white-space:nowrap}
+.ldg .out{color:var(--red);font-weight:600;text-align:right;white-space:nowrap}
+.ldg .amt-empty{text-align:right;color:var(--text-subtle)}
+.ldg .bal{text-align:right;font-weight:600;white-space:nowrap}
+.src-tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:.67rem;font-weight:700}
+
+/* SAVED */
+.saved{font-size:.73rem;color:var(--green);font-weight:600;opacity:0;transition:opacity .3s}
+.saved.show{opacity:1}
+
+/* EMPTY STATE */
+.empty{padding:20px;text-align:center;color:var(--text-muted);font-size:.82rem}
+
+/* RESPONSIVE */
+@media(max-width:700px){
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .set-grid{grid-template-columns:1fr}
+  .hero-amt{font-size:2.1rem}
+  .header-controls{gap:4px}
+}
+@media(max-width:480px){
+  .kpi-grid{grid-template-columns:1fr}
+  .hero{flex-direction:column}
+  .hero-right{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <h1>&#9877; Liquidity Tracker</h1>
+    <div class="header-controls">
+      <span class="saved" id="savedInd">Saved</span>
+      <button class="btn btn-ghost btn-sm" id="btnTheme" title="Toggle dark mode" aria-label="Toggle theme">&#9790;</button>
+      <button class="btn btn-sm" id="btnLoadEx">Load Example</button>
+      <button class="btn btn-sm btn-danger" id="btnFresh">Start Fresh</button>
+      <button class="btn btn-sm" id="btnExCSV">Export CSV</button>
+      <button class="btn btn-sm" id="btnExJSON">Export JSON</button>
+      <label class="btn btn-sm" style="cursor:pointer" tabindex="0" role="button"
+        onkeydown="if(event.key==='Enter'||event.key===' ')this.querySelector('input').click()">
+        Import JSON
+        <input type="file" id="importFile" accept=".json" style="display:none" aria-hidden="true">
+      </label>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div id="dashboard" class="dashboard"></div>
+  <div id="sections" class="sections"></div>
+  <div id="ledgerWrap"></div>
+</div>
+
+<div id="chartTooltip">
+  <div class="tt-date" id="ttDate"></div>
+  <div class="tt-bal" id="ttBal"></div>
+  <div id="ttItems"></div>
+</div>
+
+<script>
+// ============================================================
+// EXAMPLE DATA
+// ============================================================
+function exampleState(){
+  const demoDate = days => ymd(addDays(parseDate(todayStr()), days));
+  return {
+    settings:{ checkingBalance:3000, safetyBuffer:500, horizonDays:90 },
+    incomes:[{ id:'i1', label:'Demo income', amount:1000, freq:'biweekly', startDate:demoDate(1) }],
+    cards:[{ id:'c1', name:'Demo card', amountDue:150, dueDate:demoDate(5), recurringMonthly:false }],
+    recurring:[{ id:'r1', label:'Demo bill', amount:650, freq:'monthly', startDate:demoDate(7), endDate:'' }],
+    oneoffs:[{ id:'o1', label:'Demo purchase', amount:75, date:demoDate(10), type:'expense' }]
+  };
+}
+
+const EMPTY_STATE = ()=>({
+  settings:{ checkingBalance:0, safetyBuffer:500, horizonDays:90 },
+  incomes:[], cards:[], recurring:[], oneoffs:[]
+});
+
+// ============================================================
+// STATE
+// ============================================================
+let S = EMPTY_STATE();
+const SEC_OPEN = { settings:true, incomes:true, cards:true, recurring:true, oneoffs:true, ledger:true };
+
+function uid(){ return Math.random().toString(36).slice(2,9) }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
+
+// ============================================================
+// PERSIST
+// ============================================================
+const KEY = 'lt_v2';
+function saveState(){
+  store.set(KEY, JSON.stringify(S));
+  flashSaved();
+}
+function loadState(){
+  try{
+    const r = store.get(KEY);
+    if(r){ S = JSON.parse(r); return true }
+  }catch(e){}
+  return false;
+}
+function flashSaved(){
+  const el = document.getElementById('savedInd');
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'), 2000);
+}
+function dl(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function exportJSON(){
+  dl(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),'liquidity-tracker.json');
+}
+function importJSON(file){
+  const r = new FileReader();
+  r.onload = e=>{
+    try{
+      const d = JSON.parse(e.target.result);
+      if(!d.settings||!Array.isArray(d.incomes)) throw new Error('Invalid format');
+      S = d;
+      saveState();
+      renderAll();
+      alert('Imported successfully.');
+    }catch(err){ alert('Import failed: '+err.message) }
+  };
+  r.readAsText(file);
+}
+function exportCSV(){
+  const { txns } = compute();
+  const rows = [['Date','Item','Inflow','Outflow','Balance','Source']];
+  txns.forEach(t=>{
+    rows.push([fmtDate(t.date), t.label, t.inflow||'', t.outflow||'', t.bal, t.src]);
+  });
+  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  dl(new Blob([csv],{type:'text/csv;charset=utf-8'}),'liquidity-tracker.csv');
+}
+
+// ============================================================
+// ENGINE
+// ============================================================
+function todayStr(){
+  const d = new Date();
+  return ymd(d);
+}
+function ymd(d){
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function pad(n){ return String(n).padStart(2,'0') }
+function parseDate(s){
+  if(!s) return null;
+  const [y,m,d] = String(s).split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function addDays(d, n){
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
+}
+function nextMonthly(d, dom){
+  // advance d by one month, keeping day=dom, clamping
+  const nm = d.getMonth()+1;
+  const y = nm>11 ? d.getFullYear()+1 : d.getFullYear();
+  const mo = nm>11 ? 0 : nm;
+  const last = new Date(y, mo+1, 0).getDate();
+  return new Date(y, mo, Math.min(dom, last));
+}
+function fmtDate(s){
+  if(!s) return '';
+  const d = parseDate(s);
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function fmtMoney(n){
+  const abs = Math.round(Math.abs(n));
+  return (n<0?'-':'')+'$'+abs.toLocaleString();
+}
+
+function expand(item, cat){
+  const { horizonDays } = S.settings;
+  const todayD = parseDate(todayStr());
+  const horizonEnd = addDays(todayD, horizonDays);
+  const res = [];
+
+  if(cat==='income'){
+    const { label, amount, freq, startDate, endDate } = item;
+    const start = parseDate(startDate);
+    const end = endDate ? parseDate(endDate) : null;
+    if(!start) return res;
+    const dom = start.getDate();
+    if(freq==='once'){
+      if(start>=todayD && start<=horizonEnd && (!end||start<=end))
+        res.push({date:ymd(start), label, inflow:Math.round(amount), outflow:0, src:'income'});
+      return res;
+    }
+    let cur = new Date(start), itr=0;
+    while(cur<=horizonEnd && itr++<400){
+      if(cur>=todayD && (!end||cur<=end))
+        res.push({date:ymd(cur), label, inflow:Math.round(amount), outflow:0, src:'income'});
+      if(freq==='weekly') cur=addDays(cur,7);
+      else if(freq==='biweekly') cur=addDays(cur,14);
+      else if(freq==='monthly') cur=nextMonthly(cur,dom);
+      else break;
+    }
+    return res;
+  }
+
+  if(cat==='card'){
+    const { name, amountDue, dueDate, recurringMonthly } = item;
+    const start = parseDate(dueDate);
+    if(!start) return res;
+    const dom = start.getDate();
+    if(!recurringMonthly){
+      if(start>=todayD && start<=horizonEnd)
+        res.push({date:ymd(start), label:name, inflow:0, outflow:Math.round(amountDue), src:'card'});
+      return res;
+    }
+    let cur = new Date(start), itr=0;
+    while(cur<=horizonEnd && itr++<24){
+      if(cur>=todayD)
+        res.push({date:ymd(cur), label:name, inflow:0, outflow:Math.round(amountDue), src:'card'});
+      cur=nextMonthly(cur,dom);
+    }
+    return res;
+  }
+
+  if(cat==='recurring'){
+    const { label, amount, freq, startDate, endDate } = item;
+    const start = parseDate(startDate);
+    const end = endDate ? parseDate(endDate) : null;
+    if(!start) return res;
+    const dom = start.getDate();
+    if(freq==='once'){
+      if(start>=todayD && start<=horizonEnd && (!end||start<=end))
+        res.push({date:ymd(start), label, inflow:0, outflow:Math.round(amount), src:'recurring'});
+      return res;
+    }
+    let cur = new Date(start), itr=0;
+    while(cur<=horizonEnd && itr++<400){
+      if(cur>=todayD && (!end||cur<=end))
+        res.push({date:ymd(cur), label, inflow:0, outflow:Math.round(amount), src:'recurring'});
+      if(freq==='weekly') cur=addDays(cur,7);
+      else if(freq==='biweekly') cur=addDays(cur,14);
+      else if(freq==='monthly') cur=nextMonthly(cur,dom);
+      else break;
+    }
+    return res;
+  }
+
+  if(cat==='oneoff'){
+    const { label, amount, date, type } = item;
+    const d = parseDate(date);
+    if(!d) return res;
+    if(d>=todayD && d<=horizonEnd){
+      const isIn = type==='income';
+      res.push({date, label, inflow:isIn?Math.round(amount):0, outflow:isIn?0:Math.round(amount), src:'oneoff'});
+    }
+    return res;
+  }
+
+  return res;
+}
+
+function compute(){
+  const { checkingBalance, safetyBuffer } = S.settings;
+  let all = [];
+  S.incomes.forEach(i=>all.push(...expand(i,'income')));
+  S.cards.forEach(i=>all.push(...expand(i,'card')));
+  S.recurring.forEach(i=>all.push(...expand(i,'recurring')));
+  S.oneoffs.forEach(i=>all.push(...expand(i,'oneoff')));
+
+  // sort: date asc; income before expense same day
+  all.sort((a,b)=>{
+    if(a.date<b.date) return -1;
+    if(a.date>b.date) return 1;
+    if(a.inflow>0 && b.outflow>0) return -1;
+    if(a.outflow>0 && b.inflow>0) return 1;
+    return 0;
+  });
+
+  let bal = Math.round(checkingBalance);
+  let minBal = bal, minDate = todayStr(), minIdx = -1;
+
+  const txns = all.map((t,i)=>{
+    bal += t.inflow - t.outflow;
+    const b = Math.round(bal);
+    if(b < minBal){ minBal=b; minDate=t.date; minIdx=i; }
+    return {...t, bal:b};
+  });
+
+  const surplus = Math.max(0, minBal - Math.round(safetyBuffer));
+  const minKeep = Math.round(checkingBalance) - surplus;
+  let status = 'ok';
+  if(minBal < 0) status='shortfall';
+  else if(minBal < Math.round(safetyBuffer)) status='tight';
+
+  return {
+    txns,
+    kpi:{
+      balance: Math.round(checkingBalance),
+      buffer: Math.round(safetyBuffer),
+      surplus, minKeep,
+      minBal, minDate, minIdx,
+      status
+    }
+  };
+}
+
+// ============================================================
+// RENDER — DASHBOARD
+// ============================================================
+function renderDashboard(kpi){
+  const el = document.getElementById('dashboard');
+  const sc = kpi.status;
+  const scl = {ok:{cls:'ok',ico:'&#9679;',txt:'OK',sub:'You\'re covered through the horizon'},
+                tight:{cls:'tight',ico:'&#9650;',txt:'TIGHT',sub:'Balance may dip below your safety buffer'},
+                shortfall:{cls:'shortfall',ico:'&#9888;',txt:'SHORTFALL',sub:'Projected to go negative — action needed'}};
+  const sv = scl[sc];
+  el.innerHTML = `
+    <div class="hero">
+      <div class="hero-left">
+        <div class="hero-lbl">Investable Surplus Today</div>
+        <div class="hero-amt ${sc !== 'ok' ? sc : ''}">${fmtMoney(kpi.surplus)}</div>
+        <div class="hero-cap">Safe to move to investments without dropping below your ${fmtMoney(kpi.buffer)} buffer</div>
+      </div>
+      <div class="hero-right">
+        <span class="pill ${sv.cls}">${sv.ico} ${sv.txt}</span>
+        <span class="pill-sub">${sv.sub}</span>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-ttl">Current Balance</div>
+        <div class="kpi-val">${fmtMoney(kpi.balance)}</div>
+        <div class="kpi-sub">In checking today</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-ttl">Lowest Projected</div>
+        <div class="kpi-val" style="color:${sc==='shortfall'?'var(--red)':sc==='tight'?'var(--amber)':'var(--text)'}">${fmtMoney(kpi.minBal)}</div>
+        <div class="kpi-sub">${fmtDate(kpi.minDate)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-ttl">Min Cash to Keep</div>
+        <div class="kpi-val">${fmtMoney(kpi.minKeep)}</div>
+        <div class="kpi-sub">Leave this in checking</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-ttl">${S.settings.horizonDays}-Day Cash Runway</div>
+      <div id="chartInner"></div>
+    </div>`;
+}
+
+// ============================================================
+// RENDER — CHART
+// ============================================================
+function renderChart(txns, kpi){
+  const el = document.getElementById('chartInner');
+  if(!el) return;
+
+  const W=800, H=240, PL=62, PR=28, PT=16, PB=28;
+  const iW = W-PL-PR, iH = H-PT-PB;
+
+  const { balance, buffer, minBal, minDate, minIdx } = kpi;
+  const today = todayStr();
+
+  // Build chart points: starting balance + one point per unique date (final balance that day)
+  const startPt = { date:today, bal:balance, txns:[] };
+  const ptMap = new Map();
+  ptMap.set(today, startPt);
+
+  txns.forEach(t=>{
+    if(!ptMap.has(t.date)) ptMap.set(t.date, { date:t.date, bal:t.bal, txns:[] });
+    const p = ptMap.get(t.date);
+    p.bal = t.bal;
+    p.txns.push(t);
+  });
+
+  const pts = Array.from(ptMap.values()).sort((a,b)=>a.date<b.date?-1:1);
+
+  if(pts.length < 2){
+    el.innerHTML = '<div class="empty">Add transactions to see the chart</div>';
+    return;
+  }
+
+  const bals = pts.map(p=>p.bal);
+  const rawMin = Math.min(0, ...bals);
+  const rawMax = Math.max(...bals);
+  const yPad = (rawMax - rawMin) * 0.12;
+  const yMin = rawMin - yPad;
+  const yMax = rawMax + yPad;
+  const yRange = yMax - yMin || 1;
+
+  const startD = parseDate(pts[0].date).getTime();
+  const endD = parseDate(pts[pts.length-1].date).getTime();
+  const xSpan = endD - startD || 1;
+
+  function xOf(ds){
+    const t = parseDate(ds).getTime();
+    return PL + ((t-startD)/xSpan)*iW;
+  }
+  function yOf(v){
+    return PT + (1-(v-yMin)/yRange)*iH;
+  }
+
+  // Step path
+  let pathD = `M${xOf(pts[0].date)},${yOf(pts[0].bal)}`;
+  for(let i=1;i<pts.length;i++){
+    const x = xOf(pts[i].date);
+    const y = yOf(pts[i].bal);
+    pathD += ` H${x} V${y}`;
+  }
+  pathD += ` H${PL+iW}`;
+  const areaD = pathD + ` V${yOf(yMin)} H${PL} Z`;
+
+  const bufY = yOf(buffer);
+  const zeroY = yOf(0);
+
+  // Y-axis ticks (5 ticks)
+  const yTicks = [];
+  for(let i=0;i<=4;i++){
+    const v = yMin + yRange * i/4;
+    const rounded = Math.round(v/100)*100;
+    yTicks.push({ v:rounded, y:yOf(rounded) });
+  }
+
+  // X-axis month markers
+  const xMonths = [];
+  const sd = parseDate(pts[0].date);
+  const ed = parseDate(pts[pts.length-1].date);
+  let cm = new Date(sd.getFullYear(), sd.getMonth()+1, 1);
+  while(cm <= ed){
+    xMonths.push({ d:cm, x:xOf(ymd(cm)) });
+    cm = new Date(cm.getFullYear(), cm.getMonth()+1, 1);
+  }
+
+  // Low point
+  const lowPt = pts.find(p=>p.bal===minBal);
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+
+  const dotColor = b => b<0?'#ef4444':b<buffer?'#f59e0b':'#3b82f6';
+
+  const dotsData = pts.map((p,i)=>({
+    x: xOf(p.date), y: yOf(p.bal),
+    date: p.date, bal: p.bal, txns: p.txns
+  }));
+
+  const svg = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" id="chartSvg" style="overflow:visible">
+  <defs>
+    <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity=".02"/>
+    </linearGradient>
+    <clipPath id="cc"><rect x="${PL}" y="${PT}" width="${iW}" height="${iH}"/></clipPath>
+  </defs>
+  ${yTicks.map(t=>`
+    <line x1="${PL}" y1="${t.y}" x2="${PL+iW}" y2="${t.y}" stroke="var(--border)" stroke-width="1" stroke-dasharray="4,4"/>
+    <text x="${PL-5}" y="${t.y+4}" text-anchor="end" font-size="10" fill="var(--text-muted)" font-family="system-ui,sans-serif">${t.v>=0?'':'−'}$${Math.abs(Math.round(t.v/1000))}k</text>
+  `).join('')}
+  ${xMonths.map(m=>{
+    if(m.x < PL || m.x > PL+iW) return '';
+    const lbl = m.d.toLocaleDateString('en-US',{month:'short'});
+    return `<line x1="${m.x}" y1="${PT}" x2="${m.x}" y2="${PT+iH+4}" stroke="var(--border)" stroke-width="1"/>
+            <text x="${m.x}" y="${PT+iH+14}" text-anchor="middle" font-size="10" fill="var(--text-muted)" font-family="system-ui,sans-serif">${lbl}</text>`;
+  }).join('')}
+  <rect clip-path="url(#cc)" x="${PL}" y="${Math.min(bufY,zeroY)}" width="${iW}" height="${Math.max(0,Math.abs(zeroY-bufY))}" fill="#f59e0b" fill-opacity=".07"/>
+  <rect clip-path="url(#cc)" x="${PL}" y="${zeroY}" width="${iW}" height="${Math.max(0,PT+iH-zeroY)}" fill="#ef4444" fill-opacity=".09"/>
+  <path clip-path="url(#cc)" d="${areaD}" fill="url(#ag)"/>
+  <path clip-path="url(#cc)" d="${pathD}" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="${PL}" y1="${zeroY}" x2="${PL+iW}" y2="${zeroY}" stroke="${isDark?'#475569':'#cbd5e1'}" stroke-width="1"/>
+  <line x1="${PL}" y1="${bufY}" x2="${PL+iW}" y2="${bufY}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="${PL+iW+3}" y="${bufY+4}" font-size="9" fill="#f59e0b" font-family="system-ui,sans-serif">Buffer</text>
+  <line x1="${PL}" y1="${PT}" x2="${PL}" y2="${PT+iH}" stroke="var(--border)" stroke-width="1"/>
+  <line x1="${PL}" y1="${PT+iH}" x2="${PL+iW}" y2="${PT+iH}" stroke="var(--border)" stroke-width="1"/>
+  ${dotsData.map((p,i)=>`
+    <circle class="cdot" cx="${p.x}" cy="${p.y}" r="10" fill="transparent" data-i="${i}" style="cursor:crosshair"/>
+    <circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${dotColor(p.bal)}" stroke="var(--surface)" stroke-width="1.5" pointer-events="none"/>
+  `).join('')}
+  ${lowPt ? `
+    <circle cx="${xOf(lowPt.date)}" cy="${yOf(lowPt.bal)}" r="6" fill="${kpi.status==='shortfall'?'#ef4444':'#f59e0b'}" stroke="var(--surface)" stroke-width="2" pointer-events="none"/>
+    <text x="${xOf(lowPt.date)}" y="${yOf(lowPt.bal)-10}" text-anchor="middle" font-size="10" font-weight="700" fill="${kpi.status==='shortfall'?'#ef4444':'#f59e0b'}" font-family="system-ui,sans-serif">${fmtMoney(lowPt.bal)}</text>
+  ` : ''}
+</svg>`;
+
+  el.innerHTML = svg;
+  el._pts = dotsData;
+
+  const tt = document.getElementById('chartTooltip');
+  const svgEl = document.getElementById('chartSvg');
+  if(!svgEl) return;
+
+  svgEl.querySelectorAll('.cdot').forEach(dot=>{
+    dot.addEventListener('mouseenter', e=>{
+      const i = parseInt(dot.getAttribute('data-i'));
+      const p = dotsData[i];
+      document.getElementById('ttDate').textContent = fmtDate(p.date);
+      const ttBal = document.getElementById('ttBal');
+      ttBal.textContent = 'Balance: '+fmtMoney(p.bal);
+      ttBal.style.color = p.bal<0?'var(--red)':p.bal<buffer?'var(--amber)':'var(--blue)';
+      let html='';
+      p.txns.forEach(t=>{
+        if(t.inflow>0) html+=`<div class="tt-item"><span>${esc(t.label)}</span><span class="tt-in">+${fmtMoney(t.inflow)}</span></div>`;
+        else html+=`<div class="tt-item"><span>${esc(t.label)}</span><span class="tt-out">-${fmtMoney(t.outflow)}</span></div>`;
+      });
+      document.getElementById('ttItems').innerHTML = html || (i===0?'<span style="color:var(--text-muted)">Starting balance</span>':'');
+      tt.classList.add('vis');
+    });
+    dot.addEventListener('mousemove', e=>{
+      let x = e.clientX+14, y = e.clientY+14;
+      if(x+230 > window.innerWidth) x = e.clientX-230;
+      if(y+130 > window.innerHeight) y = e.clientY-130;
+      tt.style.left = x+'px';
+      tt.style.top = y+'px';
+    });
+    dot.addEventListener('mouseleave', ()=>tt.classList.remove('vis'));
+  });
+}
+
+// ============================================================
+// RENDER — INPUTS
+// ============================================================
+function renderInputs(){
+  const el = document.getElementById('sections');
+  el.innerHTML = [
+    renderSettings(),
+    renderIncomes(),
+    renderCards(),
+    renderRecurring(),
+    renderOneoffs()
+  ].join('');
+  bindInputs();
+}
+
+function collapseState(id){
+  return SEC_OPEN[id] ? '' : 'collapsed';
+}
+function chevState(id){
+  return SEC_OPEN[id] ? 'open' : '';
+}
+
+function renderSettings(){
+  const { checkingBalance, safetyBuffer, horizonDays } = S.settings;
+  return `<div class="card" id="sec-settings">
+    <div class="card-header" onclick="toggleSec('settings')">
+      <svg class="chev ${chevState('settings')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Account Settings</h2>
+    </div>
+    <div class="card-body ${collapseState('settings')}" id="body-settings">
+      <div class="set-grid">
+        <div class="set-field">
+          <label for="s-bal">Checking Balance ($)</label>
+          <input type="number" id="s-bal" value="${checkingBalance}" min="0" step="1" aria-label="Checking Balance">
+        </div>
+        <div class="set-field">
+          <label for="s-buf">Safety Buffer ($)</label>
+          <input type="number" id="s-buf" value="${safetyBuffer}" min="0" step="1" aria-label="Safety Buffer">
+        </div>
+        <div class="set-field">
+          <label for="s-hor">Horizon: <strong id="s-hor-val">${horizonDays}</strong> days</label>
+          <input type="range" id="s-hor" min="30" max="180" step="7" value="${horizonDays}" aria-label="Horizon days">
+          <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--text-subtle);margin-top:3px"><span>30d</span><span>180d</span></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderIncomes(){
+  const rows = S.incomes.map((r,i)=>`<tr>
+    <td><input type="text" value="${esc(r.label)}" data-s="incomes" data-i="${i}" data-f="label" placeholder="Label" aria-label="Income label"></td>
+    <td><input type="number" value="${r.amount}" data-s="incomes" data-i="${i}" data-f="amount" min="0" step="1" style="max-width:95px" aria-label="Amount"></td>
+    <td><select data-s="incomes" data-i="${i}" data-f="freq" aria-label="Frequency">
+      <option value="weekly" ${r.freq==='weekly'?'selected':''}>Weekly</option>
+      <option value="biweekly" ${r.freq==='biweekly'?'selected':''}>Bi-weekly</option>
+      <option value="monthly" ${r.freq==='monthly'?'selected':''}>Monthly</option>
+      <option value="once" ${r.freq==='once'?'selected':''}>Once</option>
+    </select></td>
+    <td><input type="date" value="${r.startDate||''}" data-s="incomes" data-i="${i}" data-f="startDate" aria-label="Start date"></td>
+    <td><input type="date" value="${r.endDate||''}" data-s="incomes" data-i="${i}" data-f="endDate" aria-label="End date (optional)"></td>
+    <td><button class="del-btn" data-ds="incomes" data-di="${i}" title="Remove" aria-label="Remove income">&times;</button></td>
+  </tr>`).join('');
+  return `<div class="card" id="sec-incomes">
+    <div class="card-header" onclick="toggleSec('incomes')">
+      <svg class="chev ${chevState('incomes')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Income Sources</h2>
+      <span style="font-size:.78rem;color:var(--text-muted)">${S.incomes.length} item${S.incomes.length!==1?'s':''}</span>
+    </div>
+    <div class="card-body ${collapseState('incomes')}" id="body-incomes">
+      <table class="tbl"><thead><tr><th>Label</th><th>Amount</th><th>Frequency</th><th>Start Date</th><th>End Date</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="6" class="empty">No income sources yet</td></tr>'}</tbody></table>
+      <button class="btn btn-sm btn-add" data-add="incomes">+ Add Income</button>
+    </div>
+  </div>`;
+}
+
+function renderCards(){
+  const rows = S.cards.map((r,i)=>`<tr>
+    <td><input type="text" value="${esc(r.name)}" data-s="cards" data-i="${i}" data-f="name" placeholder="Card name" aria-label="Card name"></td>
+    <td><input type="number" value="${r.amountDue}" data-s="cards" data-i="${i}" data-f="amountDue" min="0" step="1" style="max-width:95px" aria-label="Amount due"></td>
+    <td><input type="date" value="${r.dueDate||''}" data-s="cards" data-i="${i}" data-f="dueDate" aria-label="Due date"></td>
+    <td style="text-align:center"><label class="tog" title="Repeats every month">
+      <input type="checkbox" ${r.recurringMonthly?'checked':''} data-s="cards" data-i="${i}" data-f="recurringMonthly" aria-label="Monthly recurring">
+      <span class="tog-sl"></span>
+    </label></td>
+    <td><button class="del-btn" data-ds="cards" data-di="${i}" title="Remove" aria-label="Remove card">&times;</button></td>
+  </tr>`).join('');
+  return `<div class="card" id="sec-cards">
+    <div class="card-header" onclick="toggleSec('cards')">
+      <svg class="chev ${chevState('cards')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Credit Cards</h2>
+      <span style="font-size:.78rem;color:var(--text-muted)">${S.cards.length} card${S.cards.length!==1?'s':''}</span>
+    </div>
+    <div class="card-body ${collapseState('cards')}" id="body-cards">
+      <table class="tbl"><thead><tr><th>Card Name</th><th>Amount Due</th><th>Due Date</th><th>Monthly?</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="empty">No cards yet</td></tr>'}</tbody></table>
+      <button class="btn btn-sm btn-add" data-add="cards">+ Add Card</button>
+    </div>
+  </div>`;
+}
+
+function renderRecurring(){
+  const rows = S.recurring.map((r,i)=>`<tr>
+    <td><input type="text" value="${esc(r.label)}" data-s="recurring" data-i="${i}" data-f="label" placeholder="Label" aria-label="Label"></td>
+    <td><input type="number" value="${r.amount}" data-s="recurring" data-i="${i}" data-f="amount" min="0" step="1" style="max-width:95px" aria-label="Amount"></td>
+    <td><select data-s="recurring" data-i="${i}" data-f="freq" aria-label="Frequency">
+      <option value="weekly" ${r.freq==='weekly'?'selected':''}>Weekly</option>
+      <option value="biweekly" ${r.freq==='biweekly'?'selected':''}>Bi-weekly</option>
+      <option value="monthly" ${r.freq==='monthly'?'selected':''}>Monthly</option>
+      <option value="once" ${r.freq==='once'?'selected':''}>Once</option>
+    </select></td>
+    <td><input type="date" value="${r.startDate||''}" data-s="recurring" data-i="${i}" data-f="startDate" aria-label="Start date"></td>
+    <td><input type="date" value="${r.endDate||''}" data-s="recurring" data-i="${i}" data-f="endDate" aria-label="End date"></td>
+    <td><button class="del-btn" data-ds="recurring" data-di="${i}" title="Remove" aria-label="Remove">&times;</button></td>
+  </tr>`).join('');
+  return `<div class="card" id="sec-recurring">
+    <div class="card-header" onclick="toggleSec('recurring')">
+      <svg class="chev ${chevState('recurring')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Recurring Expenses</h2>
+      <span style="font-size:.78rem;color:var(--text-muted)">${S.recurring.length} item${S.recurring.length!==1?'s':''}</span>
+    </div>
+    <div class="card-body ${collapseState('recurring')}" id="body-recurring">
+      <table class="tbl"><thead><tr><th>Label</th><th>Amount</th><th>Frequency</th><th>Start Date</th><th>End Date</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="6" class="empty">No recurring expenses yet</td></tr>'}</tbody></table>
+      <button class="btn btn-sm btn-add" data-add="recurring">+ Add Recurring</button>
+    </div>
+  </div>`;
+}
+
+function renderOneoffs(){
+  const rows = S.oneoffs.map((r,i)=>`<tr>
+    <td><input type="text" value="${esc(r.label)}" data-s="oneoffs" data-i="${i}" data-f="label" placeholder="Label" aria-label="Label"></td>
+    <td><input type="number" value="${r.amount}" data-s="oneoffs" data-i="${i}" data-f="amount" min="0" step="1" style="max-width:95px" aria-label="Amount"></td>
+    <td><input type="date" value="${r.date||''}" data-s="oneoffs" data-i="${i}" data-f="date" aria-label="Date"></td>
+    <td><select data-s="oneoffs" data-i="${i}" data-f="type" aria-label="Type">
+      <option value="expense" ${r.type==='expense'?'selected':''}>Expense</option>
+      <option value="income" ${r.type==='income'?'selected':''}>Income</option>
+    </select></td>
+    <td><button class="del-btn" data-ds="oneoffs" data-di="${i}" title="Remove" aria-label="Remove">&times;</button></td>
+  </tr>`).join('');
+  return `<div class="card" id="sec-oneoffs">
+    <div class="card-header" onclick="toggleSec('oneoffs')">
+      <svg class="chev ${chevState('oneoffs')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Planned One-offs</h2>
+      <span style="font-size:.78rem;color:var(--text-muted)">${S.oneoffs.length} item${S.oneoffs.length!==1?'s':''}</span>
+    </div>
+    <div class="card-body ${collapseState('oneoffs')}" id="body-oneoffs">
+      <table class="tbl"><thead><tr><th>Label</th><th>Amount</th><th>Date</th><th>Type</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="empty">No one-offs yet</td></tr>'}</tbody></table>
+      <button class="btn btn-sm btn-add" data-add="oneoffs">+ Add One-off</button>
+    </div>
+  </div>`;
+}
+
+// ============================================================
+// RENDER — LEDGER
+// ============================================================
+function renderLedger(txns, kpi){
+  const el = document.getElementById('ledgerWrap');
+  const srcStyle = {
+    income: 'background:var(--green-dim);color:var(--green)',
+    card:   'background:var(--blue-dim);color:var(--blue)',
+    recurring:'background:var(--amber-dim);color:var(--amber)',
+    oneoff: 'background:var(--red-dim);color:var(--red)'
+  };
+  const rows = txns.map((t,i)=>{
+    const isLow = i===kpi.minIdx;
+    const cls = isLow ? 'lowpt' : (t.bal<0 ? 'danger' : t.bal<kpi.buffer ? 'warn' : '');
+    return `<tr class="${cls}">
+      <td class="ldg-date" style="white-space:nowrap">${fmtDate(t.date)}</td>
+      <td>${esc(t.label)}</td>
+      <td class="${t.inflow>0?'in':'amt-empty'}">${t.inflow>0?'+'+fmtMoney(t.inflow):''}</td>
+      <td class="${t.outflow>0?'out':'amt-empty'}">${t.outflow>0?'-'+fmtMoney(t.outflow):''}</td>
+      <td class="bal" style="color:${t.bal<0?'var(--red)':t.bal<kpi.buffer?'var(--amber)':'var(--text)'}">${fmtMoney(t.bal)}</td>
+      <td><span class="src-tag" style="${srcStyle[t.src]||''}">${t.src}</span></td>
+    </tr>`;
+  }).join('');
+
+  el.innerHTML = `<div class="card">
+    <div class="card-header" onclick="toggleSec('ledger')">
+      <svg class="chev ${chevState('ledger')}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9,18 15,12 9,6"/></svg>
+      <h2>Projected Ledger</h2>
+      <span style="font-size:.78rem;color:var(--text-muted)">${txns.length} transactions</span>
+      <button class="btn btn-sm" style="margin-left:auto" onclick="event.stopPropagation();exportCSV()">Export CSV</button>
+    </div>
+    <div class="card-body ${collapseState('ledger')}" id="body-ledger" style="padding:0">
+      <div class="ledger-scroll">
+        <table class="ldg">
+          <thead><tr>
+            <th>Date</th><th>Item</th>
+            <th style="text-align:right">In</th>
+            <th style="text-align:right">Out</th>
+            <th style="text-align:right">Balance</th>
+            <th>Source</th>
+          </tr></thead>
+          <tbody>${rows||'<tr><td colspan="6" class="empty">No transactions in horizon</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ============================================================
+// BIND INPUTS
+// ============================================================
+function bindInputs(){
+  // Settings
+  const balEl = document.getElementById('s-bal');
+  const bufEl = document.getElementById('s-buf');
+  const horEl = document.getElementById('s-hor');
+  if(balEl) balEl.addEventListener('input',()=>{ S.settings.checkingBalance=parseFloat(balEl.value)||0; debouncedUpdate(); });
+  if(bufEl) bufEl.addEventListener('input',()=>{ S.settings.safetyBuffer=parseFloat(bufEl.value)||0; debouncedUpdate(); });
+  if(horEl) horEl.addEventListener('input',()=>{
+    S.settings.horizonDays=parseInt(horEl.value)||90;
+    const lbl=document.getElementById('s-hor-val');
+    if(lbl) lbl.textContent=S.settings.horizonDays;
+    debouncedUpdate();
+  });
+
+  // Table inputs (text, number, date, select)
+  document.querySelectorAll('[data-s][data-i][data-f]').forEach(inp=>{
+    const ev = inp.type==='checkbox'?'change':'input';
+    inp.addEventListener(ev,()=>{
+      const s=inp.dataset.s, idx=parseInt(inp.dataset.i), f=inp.dataset.f;
+      const item=S[s][idx];
+      if(!item) return;
+      if(inp.type==='checkbox') item[f]=inp.checked;
+      else if(inp.type==='number') item[f]=parseFloat(inp.value)||0;
+      else item[f]=inp.value;
+      debouncedUpdate();
+    });
+  });
+
+  // Delete buttons
+  document.querySelectorAll('.del-btn[data-ds][data-di]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      S[btn.dataset.ds].splice(parseInt(btn.dataset.di),1);
+      fullUpdate();
+    });
+  });
+
+  // Add row buttons
+  document.querySelectorAll('[data-add]').forEach(btn=>{
+    btn.addEventListener('click',()=>addRow(btn.dataset.add));
+  });
+}
+
+function addRow(sec){
+  const t = todayStr();
+  const defaults = {
+    incomes:  { id:uid(), label:'', amount:0, freq:'monthly', startDate:t, endDate:'' },
+    cards:    { id:uid(), name:'', amountDue:0, dueDate:t, recurringMonthly:false },
+    recurring:{ id:uid(), label:'', amount:0, freq:'monthly', startDate:t, endDate:'' },
+    oneoffs:  { id:uid(), label:'', amount:0, date:t, type:'expense' }
+  };
+  if(defaults[sec]){ S[sec].push(defaults[sec]); fullUpdate(); }
+}
+
+function toggleSec(id){
+  SEC_OPEN[id] = !SEC_OPEN[id];
+  const body = document.getElementById('body-'+id);
+  const chev = document.querySelector('#sec-'+id+' .chev');
+  if(!body&&id==='ledger'){
+    // ledger card has no sec-ledger id but body-ledger
+    const b=document.getElementById('body-ledger');
+    if(b) b.classList.toggle('collapsed');
+    // find chev in ledger card
+    const lw=document.getElementById('ledgerWrap');
+    if(lw){ const c=lw.querySelector('.chev'); if(c) c.classList.toggle('open'); }
+    return;
+  }
+  if(body) body.classList.toggle('collapsed');
+  if(chev) chev.classList.toggle('open');
+}
+
+// ============================================================
+// UPDATE FLOW
+// ============================================================
+let _dt = null;
+function debouncedUpdate(){
+  clearTimeout(_dt);
+  _dt = setTimeout(quickUpdate, 100);
+}
+
+function quickUpdate(){
+  // Only recompute and update dashboard + ledger; preserve input focus
+  saveState();
+  const { txns, kpi } = compute();
+  renderDashboard(kpi);
+  renderChart(txns, kpi);
+  renderLedger(txns, kpi);
+}
+
+function fullUpdate(){
+  saveState();
+  const { txns, kpi } = compute();
+  renderDashboard(kpi);
+  renderChart(txns, kpi);
+  renderInputs();
+  renderLedger(txns, kpi);
+}
+
+function renderAll(){
+  const { txns, kpi } = compute();
+  renderDashboard(kpi);
+  renderChart(txns, kpi);
+  renderInputs();
+  renderLedger(txns, kpi);
+}
+
+// ============================================================
+// SAFE STORAGE (localStorage may throw SecurityError on file://)
+// ============================================================
+const store = {
+  get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
+  set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
+};
+
+// ============================================================
+// THEME
+// ============================================================
+function initTheme(){
+  const saved = store.get('lt_theme');
+  const pref = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  applyTheme(saved || pref);
+}
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  store.set('lt_theme', t);
+  const btn = document.getElementById('btnTheme');
+  if(btn) btn.innerHTML = t==='dark' ? '&#9728;' : '&#9790;';
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  applyTheme(cur==='dark'?'light':'dark');
+  const { txns, kpi } = compute();
+  renderChart(txns, kpi);
+}
+
+// ============================================================
+// INIT — called directly (script is at bottom of body; DOM is ready)
+// ============================================================
+function init(){
+  try {
+    initTheme();
+    loadState();
+    renderAll();
+
+    document.getElementById('btnTheme').addEventListener('click', toggleTheme);
+
+    document.getElementById('btnLoadEx').addEventListener('click', ()=>{
+      if(confirm('Load the example data? This will overwrite your current data.')) {
+        S = exampleState();
+        saveState();
+        renderAll();
+      }
+    });
+
+    document.getElementById('btnFresh').addEventListener('click', ()=>{
+      if(confirm('Clear all data and start fresh? This cannot be undone.')) {
+        S = EMPTY_STATE();
+        saveState();
+        renderAll();
+      }
+    });
+
+    document.getElementById('btnExCSV').addEventListener('click', exportCSV);
+    document.getElementById('btnExJSON').addEventListener('click', exportJSON);
+
+    document.getElementById('importFile').addEventListener('change', e=>{
+      if(e.target.files[0]) importJSON(e.target.files[0]);
+      e.target.value='';
+    });
+  } catch(err) {
+    document.getElementById('dashboard').innerHTML =
+      `<div style="padding:24px;color:var(--red);font-size:.9rem"><strong>Startup error:</strong> ${err.message}<br><pre style="margin-top:8px;font-size:.75rem;white-space:pre-wrap">${err.stack||''}</pre></div>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
+
